@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Candle Study Timer</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0b08;
+    --bg2: #141009;
+    --gold: #c9a84c;
+    --gold-dim: #7a5e28;
+    --cream: #f0e6d0;
+    --cream-dim: #8a7a62;
+    --wax-1: #e8d5b0;
+    --wax-2: #d4b882;
+    --wax-3: #b8924a;
+    --flame-core: #fff8e0;
+    --flame-mid: #ffb347;
+    --flame-outer: #ff6a00;
+    --smoke: rgba(180,160,130,0.18);
+    --card: #18140e;
+    --border: rgba(201,168,76,0.18);
+  }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--bg);
+    color: var(--cream);
+    font-family: 'Cormorant Garamond', serif;
+    overflow: hidden;
+  }
+
+  /* ── LAYOUT ── */
+  .app {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    height: 100vh;
+    position: relative;
+  }
+
+  /* ── LEFT PANEL ── */
+  .panel-left {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    border-right: 1px solid var(--border);
+    overflow: hidden;
+  }
+
+  /* ambient glow behind candle */
+  .ambient-glow {
+    position: absolute;
+    bottom: 30%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 280px;
+    height: 280px;
+    border-radius: 50%;
+    background: radial-gradient(ellipse, rgba(255,160,40,0.12) 0%, transparent 70%);
+    pointer-events: none;
+    transition: opacity 2s;
+  }
+
+  /* ── CANDLE SELECTOR ── */
+  .candle-selector {
+    position: absolute;
+    top: 28px;
+    left: 0; right: 0;
+    display: flex;
+    justify-content: center;
+    gap: 14px;
+    z-index: 10;
+  }
+
+  .candle-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    opacity: 0.5;
+    transition: opacity 0.3s, transform 0.2s;
+    background: none;
+    border: none;
+    color: var(--cream);
+    font-family: 'Cormorant Garamond', serif;
+  }
+  .candle-btn:hover { opacity: 0.85; transform: translateY(-2px); }
+  .candle-btn.active { opacity: 1; }
+  .candle-btn.active .btn-pip {
+    background: var(--gold);
+    box-shadow: 0 0 8px var(--gold);
+  }
+
+  .mini-candle {
+    position: relative;
+    width: 18px;
+  }
+  .mini-body {
+    margin: 0 auto;
+    border-radius: 3px 3px 2px 2px;
+    background: linear-gradient(90deg, #c9b07a 0%, #e8d5b0 50%, #c9b07a 100%);
+  }
+  .mini-flame {
+    width: 7px;
+    height: 10px;
+    margin: 0 auto;
+    border-radius: 50% 50% 30% 30%;
+    background: var(--flame-mid);
+    box-shadow: 0 0 6px 2px rgba(255,160,40,0.5);
+    animation: flicker-sm 1.2s ease-in-out infinite alternate;
+  }
+  @keyframes flicker-sm {
+    0%   { transform: scaleX(1) scaleY(1) rotate(-1deg); opacity:0.9; }
+    100% { transform: scaleX(0.85) scaleY(1.1) rotate(1deg); opacity:1; }
+  }
+  .btn-label {
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--cream-dim);
+    font-family: 'Space Mono', monospace;
+  }
+  .btn-pip {
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: var(--cream-dim);
+    transition: all 0.3s;
+  }
+
+  /* ── MAIN CANDLE SVG ── */
+  .candle-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+    margin-top: 20px;
+  }
+
+  #candle-svg {
+    filter: drop-shadow(0 0 30px rgba(255,150,30,0.15));
+    overflow: visible;
+  }
+
+  /* ── PROGRESS TEXT ── */
+  .progress-info {
+    margin-top: 28px;
+    text-align: center;
+  }
+  .time-remaining {
+    font-size: 13px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--gold-dim);
+    font-family: 'Space Mono', monospace;
+  }
+  .session-name {
+    font-size: 26px;
+    font-weight: 300;
+    font-style: italic;
+    color: var(--cream);
+    margin-top: 4px;
+    letter-spacing: 1px;
+  }
+
+  /* candle controls */
+  .candle-controls {
+    position: absolute;
+    bottom: 30px;
+    display: flex;
+    gap: 12px;
+  }
+  .ctrl-btn {
+    padding: 9px 22px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--gold);
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.2s;
+  }
+  .ctrl-btn:hover {
+    background: rgba(201,168,76,0.1);
+    border-color: var(--gold);
+  }
+  .ctrl-btn:active { transform: scale(0.97); }
+  .ctrl-btn.primary {
+    background: rgba(201,168,76,0.12);
+    border-color: var(--gold);
+    color: var(--gold);
+  }
+
+  /* ── RIGHT PANEL ── */
+  .panel-right {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .clock-label {
+    font-size: 11px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: var(--gold-dim);
+    font-family: 'Space Mono', monospace;
+    margin-bottom: 32px;
+  }
+
+  /* ── FLIP CLOCK ── */
+  .flip-clock {
+    display: flex;
+    align-items: center;
+    gap: 0px;
+  }
+  .clock-sep {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0 20px;
+    padding-bottom: 8px;
+  }
+  .sep-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--gold);
+    opacity: 0.7;
+    box-shadow: 0 0 6px var(--gold);
+  }
+  .digit-pair { display: flex; gap: 6px; }
+
+  .flip-unit {
+    width: 80px;
+    height: 108px;
+    position: relative;
+    perspective: 500px;
+  }
+  .flip-card-top, .flip-card-bottom {
+    position: absolute;
+    left: 0; width: 100%;
+    height: 50%;
+    overflow: hidden;
+  }
+  .flip-card-top {
+    top: 0;
+    border-radius: 6px 6px 0 0;
+    border-bottom: 2px solid #05040300;
+  }
+  .flip-card-bottom {
+    bottom: 0;
+    border-radius: 0 0 6px 6px;
+    border-top: 1.5px solid #0a090844;
+  }
+  .card-face {
+    position: absolute;
+    width: 100%;
+    height: 200%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 88px;
+    font-family: 'Bebas Neue', sans-serif;
+    background: #1c1610;
+    color: #f0e6d0;
+    letter-spacing: -2px;
+    user-select: none;
+  }
+  .flip-card-top .card-face { top: 0; }
+  .flip-card-bottom .card-face { bottom: 0; }
+
+  .flip-flap {
+    position: absolute;
+    left: 0; width: 100%; height: 50%;
+    overflow: hidden;
+    transform-origin: bottom center;
+    transform-style: preserve-3d;
+    z-index: 10;
+    border-radius: 6px 6px 0 0;
+  }
+  .flip-flap.is-flipping {
+    animation: flipDown 0.44s cubic-bezier(.45,.02,.52,.96) forwards;
+  }
+  .flip-flap .card-face { top: 0; background: #201a12; }
+  @keyframes flipDown {
+    0%   { transform: rotateX(0deg); }
+    100% { transform: rotateX(-180deg); }
+  }
+
+  .flip-unit::before {
+    content: '';
+    position: absolute; inset: 0;
+    border-radius: 6px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.7), 0 2px 6px rgba(0,0,0,0.4), inset 0 0 0 0.5px rgba(255,235,180,0.07);
+    z-index: 20;
+    pointer-events: none;
+  }
+
+  .clock-unit-labels {
+    display: flex;
+    align-items: center;
+    margin-top: 12px;
+    gap: 6px;
+  }
+  .clk-lbl {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--gold-dim);
+    text-transform: uppercase;
+    width: 166px;
+    text-align: center;
+  }
+  .clk-lbl-sep { width: 56px; }
+
+  /* elapsed bar */
+  .elapsed-section {
+    margin-top: 52px;
+    width: 320px;
+    text-align: center;
+  }
+  .elapsed-label {
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--cream-dim);
+    font-family: 'Space Mono', monospace;
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .progress-bar-bg {
+    width: 100%;
+    height: 3px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--gold-dim), var(--gold));
+    border-radius: 2px;
+    width: 0%;
+    transition: width 1s linear;
+  }
+
+  /* complete overlay */
+  .complete-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(13,11,8,0.92);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 1s;
+  }
+  .complete-overlay.show {
+    opacity: 1;
+    pointer-events: all;
+  }
+  .complete-title {
+    font-size: 64px;
+    font-weight: 300;
+    font-style: italic;
+    color: var(--gold);
+    letter-spacing: 2px;
+    margin-bottom: 8px;
+  }
+  .complete-sub {
+    font-size: 16px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: var(--cream-dim);
+    font-family: 'Space Mono', monospace;
+    margin-bottom: 40px;
+  }
+  .smoke-svg {
+    position: absolute;
+    top: 0; left: 50%;
+    transform: translateX(-50%);
+    opacity: 0;
+    transition: opacity 1s;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- LEFT: Candle -->
+  <div class="panel-left">
+    <div class="ambient-glow" id="ambientGlow"></div>
+
+    <!-- Candle type selector -->
+    <div class="candle-selector" id="candleSelector">
+      <!-- rendered by JS -->
+    </div>
+
+    <!-- Main candle -->
+    <div class="candle-stage">
+      <svg id="candle-svg" width="120" height="340" viewBox="0 0 120 340" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="waxGrad" x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0%"   stop-color="#a07830"/>
+            <stop offset="30%"  stop-color="#e8d5b0"/>
+            <stop offset="70%"  stop-color="#d4b882"/>
+            <stop offset="100%" stop-color="#8a6020"/>
+          </linearGradient>
+          <linearGradient id="waxTopGrad" x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0%"   stop-color="#c9a84c"/>
+            <stop offset="50%"  stop-color="#f0e6d0"/>
+            <stop offset="100%" stop-color="#c9a84c"/>
+          </linearGradient>
+          <linearGradient id="meltGrad" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0%" stop-color="#f0e6d0" stop-opacity="0.7"/>
+            <stop offset="100%" stop-color="#d4b882" stop-opacity="0"/>
+          </linearGradient>
+          <radialGradient id="flameGrad" cx="50%" cy="70%" r="50%">
+            <stop offset="0%"  stop-color="#fff8e0"/>
+            <stop offset="40%" stop-color="#ffd060"/>
+            <stop offset="100%" stop-color="#ff6a00" stop-opacity="0.8"/>
+          </radialGradient>
+          <radialGradient id="flameGlowGrad" cx="50%" cy="50%" r="50%">
+            <stop offset="0%"  stop-color="#ffb347" stop-opacity="0.7"/>
+            <stop offset="100%" stop-color="#ff6a00" stop-opacity="0"/>
+          </radialGradient>
+          <filter id="flameBlur">
+            <feGaussianBlur stdDeviation="2.5"/>
+          </filter>
+          <filter id="softBlur">
+            <feGaussianBlur stdDeviation="1.2"/>
+          </filter>
+        </defs>
+
+        <!-- Candle holder / base plate -->
+        <ellipse cx="60" cy="330" rx="44" ry="7" fill="#0f0c08"/>
+        <rect x="22" y="316" width="76" height="16" rx="3" fill="url(#waxGrad)" opacity="0.5"/>
+        <ellipse cx="60" cy="316" rx="38" ry="5" fill="#c9a84c" opacity="0.3"/>
+
+        <!-- Wax drips -->
+        <g id="drips" opacity="0.7">
+          <path d="M38 220 Q35 235 36 248 Q37 255 39 255 Q41 255 42 248 Q43 235 40 220Z" fill="#e8d5b0" opacity="0.6"/>
+          <path d="M82 240 Q85 255 84 268 Q83 272 81 272 Q79 272 78 268 Q77 255 79 240Z" fill="#d4b882" opacity="0.5"/>
+          <path d="M55 200 Q52 215 53 228 Q54 233 56 233 Q58 233 59 228 Q60 215 57 200Z" fill="#e8d5b0" opacity="0.45"/>
+        </g>
+
+        <!-- Main candle body - bottom static -->
+        <rect id="candleBodyBg" x="28" y="180" width="64" height="136" rx="4" fill="url(#waxGrad)"/>
+
+        <!-- Candle body - shrinks as burns -->
+        <rect id="candleBody" x="28" y="80" width="64" height="236" rx="4" fill="url(#waxGrad)"/>
+
+        <!-- Wax surface top -->
+        <ellipse id="candleTop" cx="60" cy="80" rx="32" ry="6" fill="url(#waxTopGrad)"/>
+
+        <!-- Wick -->
+        <line id="wick" x1="60" y1="80" x2="60" y2="64" stroke="#3a2a10" stroke-width="2" stroke-linecap="round"/>
+
+        <!-- Flame glow (blurred bg) -->
+        <ellipse id="flameGlow" cx="60" cy="48" rx="22" ry="26" fill="url(#flameGlowGrad)" filter="url(#flameBlur)"/>
+
+        <!-- Flame outer -->
+        <path id="flameOuter" d="M60 25 C68 35 72 45 70 56 C68 64 65 68 60 70 C55 68 52 64 50 56 C48 45 52 35 60 25Z" fill="#ff8c00" opacity="0.8"/>
+
+        <!-- Flame main -->
+        <path id="flameMain" d="M60 28 C66 37 69 47 67 56 C65 63 63 66 60 68 C57 66 55 63 53 56 C51 47 54 37 60 28Z" fill="url(#flameGrad)"/>
+
+        <!-- Flame core -->
+        <ellipse id="flameCore" cx="60" cy="58" rx="5" ry="7" fill="#fff8e0" opacity="0.95"/>
+
+        <!-- Melt pool -->
+        <ellipse id="meltPool" cx="60" cy="80" rx="28" ry="5" fill="url(#meltGrad)" opacity="0.6"/>
+      </svg>
+
+      <!-- Smoke (shown when done) -->
+      <svg class="smoke-svg" id="smokeSvg" width="60" height="120" viewBox="0 0 60 120">
+        <path d="M30 110 Q25 90 32 70 Q39 50 28 30 Q22 15 30 5" fill="none" stroke="rgba(180,160,130,0.4)" stroke-width="4" stroke-linecap="round">
+          <animate attributeName="stroke-dashoffset" from="200" to="0" dur="2s" fill="freeze"/>
+          <animate attributeName="opacity" from="0.5" to="0" dur="3s" begin="1.5s" fill="freeze"/>
+        </path>
+      </svg>
+    </div>
+
+    <div class="progress-info">
+      <div class="time-remaining" id="timeRemaining">select a candle</div>
+      <div class="session-name" id="sessionName">study by candlelight</div>
+    </div>
+
+    <div class="candle-controls">
+      <button class="ctrl-btn" id="resetBtn" onclick="resetTimer()">Reset</button>
+      <button class="ctrl-btn primary" id="startBtn" onclick="toggleTimer()">Light Candle</button>
+    </div>
+  </div>
+
+  <!-- RIGHT: Flip Clock -->
+  <div class="panel-right">
+    <div class="clock-label">current time</div>
+
+    <div class="flip-clock">
+      <div class="digit-pair">
+        <div class="flip-unit" id="h0"></div>
+        <div class="flip-unit" id="h1"></div>
+      </div>
+      <div class="clock-sep">
+        <div class="sep-dot"></div>
+        <div class="sep-dot"></div>
+      </div>
+      <div class="digit-pair">
+        <div class="flip-unit" id="m0"></div>
+        <div class="flip-unit" id="m1"></div>
+      </div>
+    </div>
+    <div class="clock-unit-labels">
+      <div class="clk-lbl">hours</div>
+      <div class="clk-lbl-sep"></div>
+      <div class="clk-lbl">minutes</div>
+    </div>
+
+    <div class="elapsed-section">
+      <div class="elapsed-label">
+        <span>session progress</span>
+        <span id="pctLabel">0%</span>
+      </div>
+      <div class="progress-bar-bg">
+        <div class="progress-bar-fill" id="progressFill"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Completion overlay -->
+<div class="complete-overlay" id="completeOverlay">
+  <div class="complete-title">Session Complete</div>
+  <div class="complete-sub">The candle has burned out</div>
+  <button class="ctrl-btn primary" onclick="resetTimer()" style="font-size:13px;padding:12px 32px;">Begin Again</button>
+</div>
+
+<script>
+// ── CANDLE PRESETS ──
+const CANDLES = [
+  { label: '25 min', duration: 25 * 60, height: 52, name: 'Votive' },
+  { label: '45 min', duration: 45 * 60, height: 72, name: 'Taper' },
+  { label: '60 min', duration: 60 * 60, height: 90, name: 'Pillar' },
+  { label: '90 min', duration: 90 * 60, height: 112, name: 'Church' },
+  { label: '2 hr',   duration: 120 * 60, height: 130, name: 'Column' },
+];
+
+let selectedCandle = 2; // default 60 min
+let timerRunning = false;
+let elapsed = 0;
+let intervalId = null;
+let tickId = null;
+
+// ── FLIP CLOCK SETUP ──
+const clockUnits = ['h0','h1','m0','m1'];
+const clockState = { h0: -1, h1: -1, m0: -1, m1: -1 };
+
+function buildFlipUnit(el) {
+  el.innerHTML = `
+    <div class="flip-card-bottom"><div class="card-face" data-role="bottom-next">0</div></div>
+    <div class="flip-card-top"><div class="card-face" data-role="top-current">0</div></div>
+    <div class="flip-flap" data-role="flap"><div class="card-face" data-role="flap-current">0</div></div>
+  `;
+}
+clockUnits.forEach(id => buildFlipUnit(document.getElementById(id)));
+
+function getD(el, role) { return el.querySelector(`[data-role="${role}"]`); }
+
+function flipTo(el, newVal, cb) {
+  const topCurrent   = getD(el, 'top-current');
+  const bottomNext   = getD(el, 'bottom-next');
+  const flap         = el.querySelector('[data-role="flap"]');
+  const flapCurrent  = getD(el, 'flap-current');
+  bottomNext.textContent = newVal;
+  flapCurrent.textContent = topCurrent.textContent;
+  flap.classList.remove('is-flipping');
+  void flap.offsetWidth;
+  flap.classList.add('is-flipping');
+  flap.addEventListener('animationend', function h() {
+    flap.removeEventListener('animationend', h);
+    topCurrent.textContent = newVal;
+    flap.classList.remove('is-flipping');
+    flapCurrent.textContent = newVal;
+    if (cb) cb();
+  }, { once: true });
+}
+
+function pad(n) { return String(n).padStart(2,'0'); }
+
+function tickClock() {
+  const now = new Date();
+  const h = pad(now.getHours());
+  const m = pad(now.getMinutes());
+  const digits = [h[0], h[1], m[0], m[1]];
+  clockUnits.forEach((id, i) => {
+    const val = parseInt(digits[i]);
+    if (val !== clockState[id]) {
+      clockState[id] = val;
+      flipTo(document.getElementById(id), digits[i]);
+    }
+  });
+}
+
+function initClock() {
+  const now = new Date();
+  const h = pad(now.getHours());
+  const m = pad(now.getMinutes());
+  const digits = [h[0], h[1], m[0], m[1]];
+  clockUnits.forEach((id, i) => {
+    clockState[id] = parseInt(digits[i]);
+    document.getElementById(id).querySelectorAll('.card-face').forEach(f => f.textContent = digits[i]);
+  });
+}
+initClock();
+const now0 = new Date();
+const msUntil = (60 - now0.getSeconds()) * 1000 - now0.getMilliseconds();
+setTimeout(() => { tickClock(); setInterval(tickClock, 60000); }, msUntil);
+
+// ── CANDLE SELECTOR RENDER ──
+function renderSelector() {
+  const el = document.getElementById('candleSelector');
+  el.innerHTML = '';
+  CANDLES.forEach((c, i) => {
+    const bodyH = 16 + Math.round((c.height - 52) * 0.22);
+    const btn = document.createElement('button');
+    btn.className = 'candle-btn' + (i === selectedCandle ? ' active' : '');
+    btn.innerHTML = `
+      <div class="mini-candle">
+        <div class="mini-flame" style="${i === selectedCandle ? '' : 'display:none'}"></div>
+        <div class="mini-body" style="width:${10 + i*2}px;height:${12 + bodyH}px;"></div>
+      </div>
+      <div class="btn-label">${c.label}</div>
+      <div class="btn-pip"></div>
+    `;
+    btn.onclick = () => { if (!timerRunning) { selectedCandle = i; renderSelector(); updateCandleDisplay(); } };
+    el.appendChild(btn);
+  });
+}
+
+// ── CANDLE SVG UPDATE ──
+const CANDLE_TOP_BASE = 80;
+const CANDLE_BODY_MAX_HEIGHT = 236;
+const CANDLE_Y_BASE = 316; // bottom of candle body
+
+function updateCandleDisplay(progress = 0) {
+  const c = CANDLES[selectedCandle];
+  // progress = 0 (fresh) to 1 (burned out)
+  const burnFraction = progress; // 0..1
+
+  // shrink body from top
+  const bodyHeight = CANDLE_BODY_MAX_HEIGHT * (1 - burnFraction);
+  const topY = CANDLE_Y_BASE - bodyHeight;
+
+  const body = document.getElementById('candleBody');
+  body.setAttribute('y', topY);
+  body.setAttribute('height', bodyHeight);
+
+  const topEllipse = document.getElementById('candleTop');
+  topEllipse.setAttribute('cy', topY);
+
+  const wick = document.getElementById('wick');
+  wick.setAttribute('y1', topY);
+  wick.setAttribute('y2', topY - 16);
+
+  // flame elements
+  const flameOuter = document.getElementById('flameOuter');
+  const flameMain  = document.getElementById('flameMain');
+  const flameCore  = document.getElementById('flameCore');
+  const flameGlow  = document.getElementById('flameGlow');
+  const meltPool   = document.getElementById('meltPool');
+
+  const flameTop = topY - 16; // wick top
+  const offset = flameTop - 64; // original wick top was 64
+
+  // translate all flame elements
+  [flameOuter, flameMain, flameCore, flameGlow, meltPool].forEach(el => {
+    el.setAttribute('transform', `translate(0, ${offset})`);
+  });
+
+  // ambient glow intensity
+  const glowEl = document.getElementById('ambientGlow');
+  glowEl.style.opacity = timerRunning ? (0.4 + 0.6 * (1 - burnFraction)) : (progress === 0 ? 0.3 : 0);
+
+  // hide flame when burned out
+  const burnt = burnFraction >= 1;
+  [flameOuter, flameMain, flameCore, flameGlow, wick].forEach(el => {
+    el.style.display = burnt ? 'none' : '';
+  });
+  if (burnt) glowEl.style.opacity = '0';
+
+  // progress bar
+  const pct = Math.round(burnFraction * 100);
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('pctLabel').textContent = pct + '%';
+
+  // time remaining text
+  const totalSec = c.duration;
+  const remaining = Math.max(0, totalSec - elapsed);
+  const rm = Math.floor(remaining / 60);
+  const rs = remaining % 60;
+  document.getElementById('timeRemaining').textContent = timerRunning
+    ? `${rm}m ${String(rs).padStart(2,'0')}s remaining`
+    : (progress === 0 ? 'select a candle' : 'paused');
+  document.getElementById('sessionName').textContent = c.name;
+}
+
+// ── TIMER LOGIC ──
+function toggleTimer() {
+  if (!timerRunning) {
+    timerRunning = true;
+    document.getElementById('startBtn').textContent = 'Snuff Out';
+    intervalId = setInterval(timerTick, 1000);
+  } else {
+    timerRunning = false;
+    document.getElementById('startBtn').textContent = 'Light Candle';
+    clearInterval(intervalId);
+    updateCandleDisplay(elapsed / CANDLES[selectedCandle].duration);
+  }
+}
+
+function timerTick() {
+  elapsed++;
+  const total = CANDLES[selectedCandle].duration;
+  const progress = Math.min(elapsed / total, 1);
+  updateCandleDisplay(progress);
+  if (elapsed >= total) {
+    clearInterval(intervalId);
+    timerRunning = false;
+    onComplete();
+  }
+}
+
+function resetTimer() {
+  clearInterval(intervalId);
+  timerRunning = false;
+  elapsed = 0;
+  document.getElementById('startBtn').textContent = 'Light Candle';
+  document.getElementById('completeOverlay').classList.remove('show');
+  document.getElementById('smokeSvg').style.opacity = '0';
+  renderSelector();
+  updateCandleDisplay(0);
+  document.getElementById('timeRemaining').textContent = 'select a candle';
+  document.getElementById('progressFill').style.width = '0%';
+  document.getElementById('pctLabel').textContent = '0%';
+}
+
+function onComplete() {
+  document.getElementById('smokeSvg').style.opacity = '1';
+  setTimeout(() => {
+    document.getElementById('completeOverlay').classList.add('show');
+  }, 1800);
+}
+
+// ── INIT ──
+renderSelector();
+updateCandleDisplay(0);
+</script>
+</body>
+</html>
